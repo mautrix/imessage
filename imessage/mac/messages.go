@@ -38,7 +38,7 @@ SELECT
   message.ROWID, message.guid, message.date, COALESCE(message.subject, ''), COALESCE(message.text, ''), message.attributedBody,
   chat.guid, COALESCE(sender_handle.id, ''), COALESCE(sender_handle.service, ''), COALESCE(target_handle.id, ''), COALESCE(target_handle.service, ''),
   message.is_from_me, message.date_read, message.is_delivered, message.is_sent, message.is_emote, message.is_audio_message,
-  COALESCE(message.thread_originator_guid, ''), COALESCE(message.thread_originator_part, ''), COALESCE(message.associated_message_guid, ''), message.associated_message_type,
+  COALESCE(message.thread_originator_guid, ''), COALESCE(message.thread_originator_part, ''), COALESCE(message.associated_message_guid, ''), message.associated_message_type, COALESCE(message.associated_message_emoji, ''),
   message.group_title, message.item_type, message.group_action_type, chat.group_id
 FROM message
 JOIN chat_message_join         ON chat_message_join.message_id = message.ROWID
@@ -172,6 +172,14 @@ func (mac *macOSDatabase) prepareMessages() error {
 		newMessagesQuery = strings.ReplaceAll(newMessagesQuery, "COALESCE(message.thread_originator_part, '')", "''")
 		singleMessageQuery = strings.ReplaceAll(singleMessageQuery, "COALESCE(message.thread_originator_part, '')", "''")
 	}
+	if !columnExists(mac.chatDB, "message", "associated_message_emoji") {
+		messagesAfterQuery = strings.ReplaceAll(messagesAfterQuery, "COALESCE(message.associated_message_emoji, '')", "''")
+		messagesBetweenQuery = strings.ReplaceAll(messagesBetweenQuery, "COALESCE(message.associated_message_emoji, '')", "''")
+		messagesBeforeWithLimitQuery = strings.ReplaceAll(messagesBeforeWithLimitQuery, "COALESCE(message.associated_message_emoji, '')", "''")
+		limitedMessagesQuery = strings.ReplaceAll(limitedMessagesQuery, "COALESCE(message.associated_message_emoji, '')", "''")
+		newMessagesQuery = strings.ReplaceAll(newMessagesQuery, "COALESCE(message.associated_message_emoji, '')", "''")
+		singleMessageQuery = strings.ReplaceAll(singleMessageQuery, "COALESCE(message.associated_message_emoji, '')", "''")
+	}
 	if !columnExists(mac.chatDB, "message", "group_action_type") {
 		messagesAfterQuery = strings.ReplaceAll(messagesAfterQuery, "message.group_action_type", "0")
 		messagesBetweenQuery = strings.ReplaceAll(messagesBetweenQuery, "message.group_action_type", "0")
@@ -246,7 +254,7 @@ func (mac *macOSDatabase) scanMessages(res *sql.Rows) (messages []*imessage.Mess
 		err = res.Scan(&message.RowID, &message.GUID, &timestamp, &message.Subject, &message.Text, &attributedBody,
 			&message.ChatGUID, &message.Sender.LocalID, &message.Sender.Service, &message.Target.LocalID, &message.Target.Service,
 			&message.IsFromMe, &readAt, &message.IsDelivered, &message.IsSent, &message.IsEmote, &message.IsAudioMessage,
-			&message.ReplyToGUID, &threadOriginatorPart, &tapback.TargetGUID, &tapback.Type,
+			&message.ReplyToGUID, &threadOriginatorPart, &tapback.TargetGUID, &tapback.Type, &tapback.Emoji,
 			&newGroupTitle, &message.ItemType, &message.GroupActionType, &message.ThreadID)
 		if err != nil {
 			err = fmt.Errorf("error scanning row: %w", err)
