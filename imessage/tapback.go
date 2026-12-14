@@ -30,6 +30,11 @@ const (
 	TapbackLaugh
 	TapbackEmphasis
 	TapbackQuestion
+	// TapbackCustomEmoji is an arbitrary emoji reaction (iOS 18+/macOS 15+).
+	// The emoji itself is stored in Tapback.Emoji.
+	TapbackCustomEmoji
+	// TapbackSticker is a sticker reaction, which has no emoji.
+	TapbackSticker
 
 	TapbackRemoveOffset = 1000
 )
@@ -39,6 +44,17 @@ type Tapback struct {
 	TargetPart int         `json:"-"`
 	Remove     bool        `json:"-"`
 	Type       TapbackType `json:"type"`
+	// Emoji is the reaction emoji for TapbackCustomEmoji tapbacks.
+	Emoji string `json:"emoji,omitempty"`
+}
+
+// Key returns the emoji to use as the Matrix reaction key for this tapback.
+// It is empty if the tapback has no representable emoji (e.g. sticker tapbacks).
+func (tapback *Tapback) Key() string {
+	if tapback.Type == TapbackCustomEmoji {
+		return tapback.Emoji
+	}
+	return tapback.Type.Emoji()
 }
 
 var (
@@ -135,7 +151,7 @@ func (amt TapbackType) Emoji() string {
 	case TapbackQuestion:
 		return "\u2753\ufe0f" // "❓️"
 	default:
-		return "\ufffd" // "�"
+		return ""
 	}
 }
 

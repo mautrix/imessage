@@ -1533,7 +1533,7 @@ func (portal *Portal) HandleMatrixReaction(evt *event.Event) {
 		doError("Unknown reaction type %s in %s", reaction.RelatesTo.Key, reaction.RelatesTo.EventID)
 	} else if target := portal.bridge.DB.Message.GetByMXID(reaction.RelatesTo.EventID); target == nil {
 		doError("Unknown reaction target %s", reaction.RelatesTo.EventID)
-	} else if existing := portal.bridge.DB.Tapback.GetByGUID(portal.GUID, target.GUID, target.Part, ""); existing != nil && existing.Type == tapbackType {
+	} else if existing := portal.bridge.DB.Tapback.GetByGUID(portal.GUID, target.GUID, target.Part, ""); existing != nil && existing.Type == tapbackType && existing.Emoji == "" {
 		doError("Ignoring outgoing tapback to %s/%s: type is same", reaction.RelatesTo.EventID, target.GUID)
 	} else {
 		targetChatGUID := portal.getTargetGUID("reaction", evt.ID, target.HandleGUID)
@@ -1565,6 +1565,7 @@ func (portal *Portal) HandleMatrixReaction(evt *event.Event) {
 			}
 			existing.GUID = resp.GUID
 			existing.Type = tapbackType
+			existing.Emoji = ""
 			existing.MXID = evt.ID
 			existing.Update()
 		}
@@ -2237,6 +2238,7 @@ func (portal *Portal) HandleiMessageTapback(msg *imessage.Message) {
 		return
 	}
 	senderGUID := msg.Sender.String()
+	reactionKey := msg.Tapback.Key()
 
 	existing := portal.bridge.DB.Tapback.GetByGUID(portal.GUID, target.GUID, target.Part, senderGUID)
 	if msg.Tapback.Remove {
@@ -2249,7 +2251,10 @@ func (portal *Portal) HandleiMessageTapback(msg *imessage.Message) {
 		}
 		existing.Delete()
 		return
-	} else if existing != nil && existing.Type == msg.Tapback.Type {
+	} else if reactionKey == "" {
+		portal.log.Debugfln("Ignoring tapback %s from %s to %s: type %d has no emoji", msg.GUID, msg.SenderText(), target.GUID, msg.Tapback.Type)
+		return
+	} else if existing != nil && existing.Type == msg.Tapback.Type && existing.Emoji == msg.Tapback.Emoji {
 		portal.log.Debugfln("Ignoring tapback from %s to %s: type is same", msg.SenderText(), target.GUID)
 		return
 	}
@@ -2258,7 +2263,7 @@ func (portal *Portal) HandleiMessageTapback(msg *imessage.Message) {
 		RelatesTo: event.RelatesTo{
 			EventID: target.MXID,
 			Type:    event.RelAnnotation,
-			Key:     msg.Tapback.Type.Emoji(),
+			Key:     reactionKey,
 		},
 	}
 
@@ -2284,11 +2289,13 @@ func (portal *Portal) HandleiMessageTapback(msg *imessage.Message) {
 		tapback.HandleGUID = msg.ChatGUID
 		tapback.GUID = msg.GUID
 		tapback.Type = msg.Tapback.Type
+		tapback.Emoji = msg.Tapback.Emoji
 		tapback.MXID = resp.EventID
 		tapback.Insert(nil)
 	} else {
 		existing.GUID = msg.GUID
 		existing.Type = msg.Tapback.Type
+		existing.Emoji = msg.Tapback.Emoji
 		existing.MXID = resp.EventID
 		existing.HandleGUID = msg.ChatGUID
 		existing.Update()
